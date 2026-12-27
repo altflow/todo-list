@@ -82,7 +82,6 @@ export const TodoApp = () => {
         localStorage.setItem('sync_last_synced', now)
       } catch (e) {
         // 起動時の同期エラーはログに出すのみ
-        // eslint-disable-next-line no-console
         console.error('起動時の同期に失敗しました', e)
       }
     }
@@ -105,7 +104,6 @@ export const TodoApp = () => {
           localStorage.setItem('sync_last_synced', now)
         } catch (e) {
           // 同期エラーはログに出すのみ
-          // eslint-disable-next-line no-console
           console.error('同期に失敗しました', e)
         }
       }, 3000),

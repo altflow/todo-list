@@ -10,26 +10,52 @@ import type { ProjectReport } from '../utils/weeklyReportLogic'
 
 export type { ReportTask } from '../utils/weeklyReportLogic'
 
+type WeeklyReportData = {
+  key: string
+  todos: Todo[]
+  sessions: TimeSession[]
+  error: boolean
+}
+
 export const useWeeklyReport = (syncVersion = 0) => {
   const [currentWeekStart, setCurrentWeekStart] = useState<Date>(startOfWeek(new Date(), { weekStartsOn: 1 }))
-  const [weeklyTodos, setWeeklyTodos] = useState<Todo[]>([])
-  const [weeklyTimeSessions, setWeeklyTimeSessions] = useState<TimeSession[]>([])
+  const [reportData, setReportData] = useState<WeeklyReportData | null>(null)
+  const weekStartTime = startOfWeek(currentWeekStart, { weekStartsOn: 1 }).getTime()
+  const reportKey = `${weekStartTime}:${syncVersion}`
 
   useEffect(() => {
-    const weekStart = startOfWeek(currentWeekStart, { weekStartsOn: 1 })
-    const weekEnd = endOfWeek(currentWeekStart, { weekStartsOn: 1 })
+    let isCurrentRequest = true
+    const weekStart = new Date(weekStartTime)
+    const weekEnd = endOfWeek(weekStart, { weekStartsOn: 1 })
 
-    setWeeklyTodos([])
-    setWeeklyTimeSessions([])
-    void (async () => {
-      const todos = await storageAdapter.getCompletedByDateRange(weekStart, weekEnd)
-      const sessions = await db.timeSessions.where('startedAt').between(weekStart, weekEnd).toArray()
-      const filteredSessions = sessions.filter((session) => isWithinInterval(session.startedAt, { start: weekStart, end: weekEnd }))
+    const loadWeeklyReport = async () => {
+      try {
+        const todos = await storageAdapter.getCompletedByDateRange(weekStart, weekEnd)
+        const sessions = await db.timeSessions.where('startedAt').between(weekStart, weekEnd).toArray()
+        const filteredSessions = sessions.filter((session) => isWithinInterval(session.startedAt, { start: weekStart, end: weekEnd }))
 
-      setWeeklyTodos(todos)
-      setWeeklyTimeSessions(filteredSessions)
-    })()
-  }, [currentWeekStart, syncVersion])
+        if (isCurrentRequest) {
+          setReportData({ key: reportKey, todos, sessions: filteredSessions, error: false })
+        }
+      } catch {
+        if (isCurrentRequest) {
+          setReportData({ key: reportKey, todos: [], sessions: [], error: true })
+        }
+      }
+    }
+
+    void loadWeeklyReport()
+
+    return () => {
+      isCurrentRequest = false
+    }
+  }, [reportKey, weekStartTime])
+
+  const hasCurrentData = reportData?.key === reportKey
+  const isLoading = !hasCurrentData
+  const hasError = hasCurrentData && reportData.error
+  const weeklyTodos = hasCurrentData && !reportData.error ? reportData.todos : []
+  const weeklyTimeSessions = hasCurrentData && !reportData.error ? reportData.sessions : []
 
   const prevWeek = () => {
     setCurrentWeekStart((current) => addWeeks(current, -1))
@@ -67,6 +93,8 @@ export const useWeeklyReport = (syncVersion = 0) => {
     currentWeekStart,
     weekLabel,
     weeklyReport,
+    isLoading,
+    hasError,
     prevWeek,
     nextWeek,
     weekSessions: weeklyTimeSessions,

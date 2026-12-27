@@ -43,6 +43,23 @@ describe('WeeklyReport', () => {
     mockUseWeeklyReport.mockReset()
   })
 
+  it('shows a loading message while the current week is being fetched', () => {
+    mockUseWeeklyReport.mockReturnValue({
+      weekLabel: 'Week',
+      weeklyReport: [],
+      isLoading: true,
+      hasError: false,
+      prevWeek: vi.fn(),
+      nextWeek: vi.fn(),
+      weekSessions: [],
+    })
+
+    render(<WeeklyReport />)
+
+    expect(screen.getByRole('status')).toHaveTextContent('weeklyReport.loadingMessage')
+    expect(screen.queryByText('weeklyReport.emptyMessage')).not.toBeInTheDocument()
+  })
+
   it('shows session details when a task row is clicked and hides them when clicked again', () => {
     mockUseWeeklyReport.mockReturnValue({
       weekLabel: 'Week',
@@ -64,6 +81,8 @@ describe('WeeklyReport', () => {
           ],
         },
       ],
+      isLoading: false,
+      hasError: false,
       prevWeek: vi.fn(),
       nextWeek: vi.fn(),
       weekSessions: [makeSession({ taskId: 'todo-1', note: 'Follow up' })],

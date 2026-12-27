@@ -42,7 +42,9 @@
     "closeButton": "×"
   },
   "weeklyReport": {
-    "emptyMessage": "No completed tasks this week"
+    "emptyMessage": "No completed tasks this week",
+    "loadingMessage": "Loading...",
+    "loadError": "Could not load the weekly report"
   },
   "timeSessions": {
     "title": "Time Sessions",

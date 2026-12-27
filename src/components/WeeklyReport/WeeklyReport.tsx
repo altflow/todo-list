@@ -10,7 +10,7 @@ type TaskId = string | number
 
 export const WeeklyReport = ({ syncVersion = 0 }: { syncVersion?: number }) => {
   const { t } = useTranslation()
-  const { weekLabel, weeklyReport, prevWeek, nextWeek, weekSessions } = useWeeklyReport(syncVersion)
+  const { weekLabel, weeklyReport, isLoading, hasError, prevWeek, nextWeek, weekSessions } = useWeeklyReport(syncVersion)
   const report = weeklyReport
   const [expandedTaskIds, setExpandedTaskIds] = useState<Set<TaskId>>(new Set())
 
@@ -25,7 +25,11 @@ export const WeeklyReport = ({ syncVersion = 0 }: { syncVersion?: number }) => {
   const toggleTask = (taskId: TaskId) => {
     setExpandedTaskIds((prev) => {
       const next = new Set(prev)
-      next.has(taskId) ? next.delete(taskId) : next.add(taskId)
+      if (next.has(taskId)) {
+        next.delete(taskId)
+      } else {
+        next.add(taskId)
+      }
       return next
     })
   }
@@ -42,7 +46,11 @@ export const WeeklyReport = ({ syncVersion = 0 }: { syncVersion?: number }) => {
         </button>
       </div>
 
-      {report.length === 0 ? (
+      {isLoading ? (
+        <p className={styles.emptyMessage} role="status">{t('weeklyReport.loadingMessage')}</p>
+      ) : hasError ? (
+        <p className={styles.emptyMessage} role="alert">{t('weeklyReport.loadError')}</p>
+      ) : report.length === 0 ? (
         <p className={styles.emptyMessage}>{t('weeklyReport.emptyMessage')}</p>
       ) : (
         <div className={styles.groups}>

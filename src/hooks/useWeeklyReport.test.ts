@@ -1,7 +1,33 @@
-import { describe, expect, it } from 'vitest'
+import { act, renderHook, waitFor } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { groupByProject } from '../utils/weeklyReportLogic'
+import { useWeeklyReport } from './useWeeklyReport'
 import type { Todo } from '../types/todo'
 import type { TimeSession } from '../db/database'
+
+const { getCompletedByDateRange, getSessions } = vi.hoisted(() => ({
+  getCompletedByDateRange: vi.fn(),
+  getSessions: vi.fn(),
+}))
+
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({ i18n: { language: 'en' } }),
+}))
+
+vi.mock('../db/database', () => ({
+  db: {
+    timeSessions: {
+      where: vi.fn(() => ({
+        between: vi.fn(() => ({
+          toArray: getSessions,
+        })),
+      })),
+    },
+  },
+  storageAdapter: {
+    getCompletedByDateRange,
+  },
+}))
 
 const makeTodo = (overrides: Partial<Todo>): Todo => ({
   id: 'test-id',
@@ -22,6 +48,19 @@ const makeSession = (overrides: Partial<TimeSession>): TimeSession => ({
   createdAt: new Date('2024-01-08T10:00:00'),
   updatedAt: new Date('2024-01-08T10:00:00'),
   ...overrides,
+})
+
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((resolvePromise) => {
+    resolve = resolvePromise
+  })
+
+  return { promise, resolve }
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
 })
 
 describe('groupByProject', () => {
@@ -129,5 +168,39 @@ describe('groupByProject', () => {
     const result = groupByProject([])
 
     expect(result).toEqual([])
+  })
+})
+
+describe('useWeeklyReport', () => {
+  it('shows loading after a week change and ignores a stale result', async () => {
+    const firstWeek = deferred<Todo[]>()
+    const nextWeek = deferred<Todo[]>()
+    getCompletedByDateRange.mockReturnValueOnce(firstWeek.promise).mockReturnValueOnce(nextWeek.promise)
+    getSessions.mockResolvedValue([])
+
+    const { result } = renderHook(() => useWeeklyReport())
+
+    expect(result.current.isLoading).toBe(true)
+    await waitFor(() => expect(getCompletedByDateRange).toHaveBeenCalledTimes(1))
+
+    act(() => result.current.nextWeek())
+
+    expect(result.current.isLoading).toBe(true)
+    await waitFor(() => expect(getCompletedByDateRange).toHaveBeenCalledTimes(2))
+
+    await act(async () => {
+      nextWeek.resolve([makeTodo({ id: 'new-week', project: 'New week' })])
+      await nextWeek.promise
+    })
+
+    await waitFor(() => expect(result.current.weeklyReport[0]?.project).toBe('New week'))
+
+    await act(async () => {
+      firstWeek.resolve([makeTodo({ id: 'old-week', project: 'Old week' })])
+      await firstWeek.promise
+    })
+
+    expect(result.current.weeklyReport[0]?.project).toBe('New week')
+    expect(result.current.isLoading).toBe(false)
   })
 })

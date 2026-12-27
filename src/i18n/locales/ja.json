@@ -42,7 +42,9 @@
     "closeButton": "×"
   },
   "weeklyReport": {
-    "emptyMessage": "この週に完了したタスクはありません"
+    "emptyMessage": "この週に完了したタスクはありません",
+    "loadingMessage": "読み込み中...",
+    "loadError": "週次レポートを読み込めませんでした"
   },
   "timeSessions": {
     "title": "タイムセッション",

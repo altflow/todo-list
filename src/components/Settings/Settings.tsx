@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../db/database'
 import { exportAllData, importAllData, type ConflictStrategy } from '../../utils/dataTransfer'
+import { getImportConfirmMessage } from '../../utils/importConfirmMessage'
 import { copyToClipboard, downloadMarkdown, generateProjectMarkdown } from '../../utils/exportMarkdown'
 import { GoogleDriveProvider } from '../../sync/providers/GoogleDriveProvider'
 import { syncToDrive } from '../../sync/syncManager'
@@ -28,19 +29,12 @@ const getFirstDayOfCurrentMonth = () => {
   return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-01`
 }
 
-export const getImportConfirmMessage = (t: (key: string) => string, conflictStrategy: ConflictStrategy) => {
-  if (conflictStrategy === 'overwrite') {
-    return t('dataManagement.confirmImportOverwrite')
-  }
-
-  return t('dataManagement.confirmImportSkip')
-}
-
 export const Settings = ({ onClearAllCompleted, syncVersion = 0 }: SettingsProps) => {
   const { t } = useTranslation()
   const { theme, setTheme } = useTheme()
   const isGoogleDriveAvailable = !!import.meta.env.VITE_GOOGLE_CLIENT_ID
-  const [selectedProject, setSelectedProject] = useState('')
+  const shouldResetUnavailableSync = !isGoogleDriveAvailable && localStorage.getItem('sync_enabled') === 'true'
+  const [projectSelection, setProjectSelection] = useState('')
   const [startDate, setStartDate] = useState(getFirstDayOfCurrentMonth())
   const [endDate, setEndDate] = useState(getTodayString())
   const [copyFeedback, setCopyFeedback] = useState(false)
@@ -48,9 +42,15 @@ export const Settings = ({ onClearAllCompleted, syncVersion = 0 }: SettingsProps
   const [conflictStrategy, setConflictStrategy] = useState<ConflictStrategy>('skip')
   const [importFeedback, setImportFeedback] = useState('')
   const [importError, setImportError] = useState('')
-  const [syncEnabled, setSyncEnabled] = useState<boolean>(() => localStorage.getItem('sync_enabled') === 'true')
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => new GoogleDriveProvider().isAuthenticated())
-  const [lastSynced, setLastSynced] = useState<string | null>(() => localStorage.getItem('sync_last_synced'))
+  const [syncEnabled, setSyncEnabled] = useState<boolean>(
+    () => isGoogleDriveAvailable && localStorage.getItem('sync_enabled') === 'true'
+  )
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(
+    () => !shouldResetUnavailableSync && new GoogleDriveProvider().isAuthenticated()
+  )
+  const [lastSynced, setLastSynced] = useState<string | null>(
+    () => shouldResetUnavailableSync ? null : localStorage.getItem('sync_last_synced')
+  )
   const [isSyncing, setIsSyncing] = useState(false)
   const [syncError, setSyncError] = useState<string | null>(null)
 
@@ -61,27 +61,16 @@ export const Settings = ({ onClearAllCompleted, syncVersion = 0 }: SettingsProps
   }, [syncVersion])
 
   useEffect(() => {
-    if (!isGoogleDriveAvailable && syncEnabled) {
-      localStorage.setItem('sync_enabled', 'false')
-      setSyncEnabled(false)
-      const provider = new GoogleDriveProvider()
-      provider.logout()
-      setIsAuthenticated(false)
-      setLastSynced(null)
-      localStorage.removeItem('sync_last_synced')
-    }
-  }, [])
-
-  useEffect(() => {
-    if (!projects || projects.length === 0) {
-      setSelectedProject('')
+    if (!shouldResetUnavailableSync) {
       return
     }
 
-    if (!selectedProject || !projects.includes(selectedProject)) {
-      setSelectedProject(projects[0])
-    }
-  }, [projects, selectedProject])
+    localStorage.setItem('sync_enabled', 'false')
+    void new GoogleDriveProvider().logout()
+    localStorage.removeItem('sync_last_synced')
+  }, [shouldResetUnavailableSync])
+
+  const selectedProject = projects?.includes(projectSelection) ? projectSelection : projects?.[0] ?? ''
 
   const filename = useMemo(() => {
     if (!selectedProject) {
@@ -310,7 +299,7 @@ export const Settings = ({ onClearAllCompleted, syncVersion = 0 }: SettingsProps
             id="project-select"
             className={styles.select}
             value={selectedProject}
-            onChange={(event) => setSelectedProject(event.target.value)}
+            onChange={(event) => setProjectSelection(event.target.value)}
           >
             <option value="">{t('export.project')}</option>
             {projects?.map((project) => (

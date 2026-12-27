@@ -23,7 +23,13 @@ function formatSessionDate(date: Date): string {
 }
 
 function sanitizeFilename(value: string): string {
-  return value.replace(/[<>:"/\\|?*\u0000-\u001F]/g, '_')
+  return Array.from(value, (character) => {
+    if (character.charCodeAt(0) <= 0x1f || /[<>:"/\\|?*]/.test(character)) {
+      return '_'
+    }
+
+    return character
+  }).join('')
 }
 
 export async function generateProjectMarkdown(

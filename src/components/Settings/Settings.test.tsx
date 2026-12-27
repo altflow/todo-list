@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { getImportConfirmMessage, Settings } from './Settings'
+import { Settings } from './Settings'
+import { getImportConfirmMessage } from '../../utils/importConfirmMessage'
 
 const translate = (key: string) => key
 
