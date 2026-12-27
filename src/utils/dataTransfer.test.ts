@@ -73,7 +73,7 @@ describe('dataTransfer', () => {
         data: {
           tasks: [
             { id: 'existing-task', task: 'Existing', completed: false, project: 'Work', order: 0, createdAt: '2024-01-01T00:00:00.000Z', updatedAt: '2024-01-01T00:00:00.000Z', completedAt: null },
-            { id: 'new-task', task: 'New', completed: false, project: 'Work', order: 1, createdAt: '2024-01-01T00:00:00.000Z', updatedAt: '2024-01-01T00:00:00.000Z', completedAt: null },
+            { id: 'new-task', task: 'New', completed: false, project: 'Work', order: 1, createdAt: '2024-01-01T00:00:00.000Z', updatedAt: '2024-01-01T00:00:00.000Z', completedAt: null, isToday: true },
           ],
           timeSessions: [
             { id: 10, taskId: 'existing-task', startedAt: '2024-01-02T00:00:00.000Z', endedAt: '2024-01-02T01:00:00.000Z', createdAt: '2024-01-02T00:00:00.000Z' },
@@ -89,6 +89,7 @@ describe('dataTransfer', () => {
     expect(taskStore.add).toHaveBeenCalledTimes(1)
     expect(taskStore.put).not.toHaveBeenCalled()
     expect(mockTasks[1]?.createdAt).toBeInstanceOf(Date)
+    expect(mockTasks[1]).toMatchObject({ isToday: true })
     expect(mockSessions[1]?.startedAt).toBeInstanceOf(Date)
   })
 

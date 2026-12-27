@@ -1,7 +1,7 @@
 import { useEffect, useCallback, useReducer } from 'react'
 import type { DeletedItem, Todo, TodoAction, TodoState } from '../types/todo'
 import { storageAdapter } from '../db/database'
-import { createTodo, parseProject, reorderTodos } from '../utils/todoLogic'
+import { createTodo, parseProject, reorderTodos, toggleToday as toggleTodayLogic } from '../utils/todoLogic'
 
 
 const initialState: TodoState = {
@@ -120,12 +120,24 @@ export const useTodos = (syncVersion = 0) => {
     })()
   }, [syncVersion])
 
-  const addTodo = useCallback(async (task: string) => {
-    const newTodo = createTodo(task, state.todos.length)
+  const addTodo = useCallback(async (task: string, isToday = false) => {
+    const newTodo = createTodo(task, state.todos.length, isToday)
 
     await storageAdapter.add(newTodo)
     dispatch({ type: 'ADD', todo: newTodo })
   }, [state.todos.length])
+
+  const toggleToday = useCallback(async (id: string) => {
+    const todo = state.todos.find((item) => item.id === id)
+    if (!todo) {
+      return
+    }
+
+    const updatedTodo = toggleTodayLogic(todo, new Date())
+
+    dispatch({ type: 'UPDATE_TASK', todo: updatedTodo })
+    await storageAdapter.update(updatedTodo)
+  }, [state.todos])
 
   const toggleComplete = useCallback(async (id: string) => {
     const todo = state.todos.find((item) => item.id === id)
@@ -203,6 +215,7 @@ export const useTodos = (syncVersion = 0) => {
     deletedStack: state.deletedStack,
     addTodo,
     toggleComplete,
+    toggleToday,
     deleteTodo,
     undoDelete,
     dismissDelete,

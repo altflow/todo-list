@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useMemo } from 'react'
-import type { ProjectFilter } from '../../types/todo'
+import type { ProjectFilter, TodoView } from '../../types/todo'
 import { useTranslation } from 'react-i18next'
 import { useTodos } from '../../hooks/useTodos'
 import { useTheme } from '../../hooks/useTheme'
@@ -17,6 +17,12 @@ import { TimeSessionModal } from '../TimeSessionModal/TimeSessionModal'
 
 type Tab = 'todo' | 'report' | 'settings'
 
+const todoViewStorageKey = 'todo_view'
+
+function getInitialTodoView(): TodoView {
+  return localStorage.getItem(todoViewStorageKey) === 'today' ? 'today' : 'todo'
+}
+
 const languages = [
   { code: 'ja', label: '日本語' },
   { code: 'en', label: 'English' },
@@ -25,17 +31,24 @@ const languages = [
 export const TodoApp = () => {
   const [activeTab, setActiveTab] = useState<Tab>('todo')
   const [selectedFilter, setSelectedFilter] = useState<ProjectFilter>('all')
+  const [todoView, setTodoView] = useState<TodoView>(getInitialTodoView)
   const [isLangMenuOpen, setIsLangMenuOpen] = useState(false)
   const [syncVersion, setSyncVersion] = useState(0)
   const [detailTaskId, setDetailTaskId] = useState<string | null>(null)
   const langMenuRef = useRef<HTMLDivElement | null>(null)
   const { t, i18n } = useTranslation()
   useTheme()
+
+  useEffect(() => {
+    localStorage.setItem(todoViewStorageKey, todoView)
+  }, [todoView])
+
   const {
     todos,
     deletedStack,
     addTodo,
     toggleComplete,
+    toggleToday,
     deleteTodo,
     undoDelete,
     dismissDelete,
@@ -101,7 +114,7 @@ export const TodoApp = () => {
 
   const handleAddTodo = (task: string) => {
     void (async () => {
-      await addTodo(task)
+      await addTodo(task, todoView === 'today')
       void debouncedSyncToDrive()
     })()
   }
@@ -109,6 +122,13 @@ export const TodoApp = () => {
   const handleToggleComplete = (id: string) => {
     void (async () => {
       await toggleComplete(id)
+      void debouncedSyncToDrive()
+    })()
+  }
+
+  const handleToggleToday = (id: string) => {
+    void (async () => {
+      await toggleToday(id)
       void debouncedSyncToDrive()
     })()
   }
@@ -239,7 +259,10 @@ export const TodoApp = () => {
             <TodoList
               todos={todos}
               selectedFilter={selectedFilter}
+              view={todoView}
+              onViewChange={setTodoView}
               onToggleComplete={handleToggleComplete}
+              onToggleToday={handleToggleToday}
               onDelete={handleDelete}
               onUpdateTask={handleUpdateTask}
               onOpenTimeSession={setDetailTaskId}

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useMediaQuery } from '../../hooks/useMediaQuery'
 import styles from './TaskItemActions.module.css'
 
 interface TaskItemActionsProps {
+  isToday?: boolean
+  onToggleToday?: () => void
   onEdit: () => void
   onDelete: () => void
   onOpenTimeSession: () => void
@@ -16,6 +17,8 @@ interface TaskActionMenuProps extends TaskItemActionsProps {
 }
 
 function TaskActionMenu({
+  isToday,
+  onToggleToday,
   onEdit,
   onDelete,
   onOpenTimeSession,
@@ -71,42 +74,55 @@ function TaskActionMenu({
       className={`${styles.menu} ${isFlipped ? styles.flipUp : ''}`}
       role="menu"
     >
+      {onToggleToday ? (
+        <button
+          ref={firstItemRef}
+          type="button"
+          role="menuitem"
+          onClick={() => handleAction(onToggleToday)}
+        >
+          <span aria-hidden="true">{isToday ? '↻' : '☀'}</span>
+          <span>{isToday ? t('todoItem.somedayButton') : t('todoItem.doTodayButton')}</span>
+        </button>
+      ) : null}
       <button
-        ref={firstItemRef}
+        ref={!onToggleToday ? firstItemRef : undefined}
         type="button"
         role="menuitem"
-        aria-label={t('todoItem.editButton')}
-        onClick={() => handleAction(onEdit)}
-      >
-        <span aria-hidden="true">✎</span>
-      </button>
-      <button
-        type="button"
-        role="menuitem"
-        aria-label={t('todoItem.deleteButton')}
-        onClick={() => handleAction(onDelete)}
-      >
-        <span aria-hidden="true">🗑</span>
-      </button>
-      <button
-        type="button"
-        role="menuitem"
-        aria-label={t('todoItem.timeSessionButton')}
         onClick={() => handleAction(onOpenTimeSession)}
       >
         <span aria-hidden="true">⏱</span>
+        <span>{t('todoItem.timeSessionButton')}</span>
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        onClick={() => handleAction(onEdit)}
+      >
+        <span aria-hidden="true">✎</span>
+        <span>{t('todoItem.editButton')}</span>
+      </button>
+      <div className={styles.menuSeparator} role="separator" />
+      <button
+        type="button"
+        role="menuitem"
+        onClick={() => handleAction(onDelete)}
+      >
+        <span aria-hidden="true">🗑</span>
+        <span>{t('todoItem.deleteButton')}</span>
       </button>
     </div>
   )
 }
 
 export function TaskItemActions({
+  isToday,
+  onToggleToday,
   onEdit,
   onDelete,
   onOpenTimeSession,
 }: TaskItemActionsProps) {
   const { t } = useTranslation()
-  const isMobile = useMediaQuery('(max-width: 640px)')
   const [isOpen, setIsOpen] = useState(false)
   const [isFlipped, setIsFlipped] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -123,25 +139,10 @@ export function TaskItemActions({
     }
 
     const triggerRect = triggerRef.current?.getBoundingClientRect()
-    const menuHeight = 3 * 44
+    const menuItemCount = onToggleToday ? 4 : 3
+    const menuHeight = menuItemCount * 44 + 19 // menu padding, border, and separator
     setIsFlipped(Boolean(triggerRect && triggerRect.bottom + menuHeight > window.innerHeight))
     setIsOpen(true)
-  }
-
-  if (!isMobile) {
-    return (
-      <>
-        <button type="button" onClick={onOpenTimeSession} className={styles.timeSessionBtn} aria-label={t('todoItem.timeSessionButton')}>
-          ⏱
-        </button>
-        <button type="button" onClick={onEdit} className={styles.actionButton}>
-          {t('todoItem.editButton')}
-        </button>
-        <button type="button" onClick={onDelete} className={styles.actionButton}>
-          {t('todoItem.deleteButton')}
-        </button>
-      </>
-    )
   }
 
   return (
@@ -159,6 +160,8 @@ export function TaskItemActions({
       </button>
       {isOpen ? (
         <TaskActionMenu
+          isToday={isToday}
+          onToggleToday={onToggleToday}
           onEdit={onEdit}
           onDelete={onDelete}
           onOpenTimeSession={onOpenTimeSession}

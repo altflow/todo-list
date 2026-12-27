@@ -88,6 +88,17 @@
   white-space: nowrap;
 }
 
+.todayBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--color-bg-secondary);
+  color: var(--color-text-primary);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
 .dragHandle:hover {
   background: var(--color-bg-tertiary);
 }

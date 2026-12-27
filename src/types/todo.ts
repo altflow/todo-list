@@ -8,7 +8,10 @@ export type Todo = {
   updatedAt: Date
   completedAt: Date | null
   note?: string
+  isToday?: boolean
 }
+
+export type TodoView = 'today' | 'todo'
 
 // 'all' | 'general' | 'project-name' (dynamically added)
 export type ProjectFilter = 'all' | 'general' | string

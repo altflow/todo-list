@@ -14,6 +14,9 @@
     "editButton": "Edit",
     "deleteButton": "Delete",
     "timeSessionButton": "Log work time",
+    "doTodayButton": "Do today",
+    "somedayButton": "Someday",
+    "todayLabel": "Today",
     "actionsMenuButton": "Task actions",
     "saveButton": "Save",
     "cancelButton": "Cancel"
@@ -22,6 +25,7 @@
     "todoHeading": "ToDo",
     "completedHeading": "Completed",
     "emptyTodo": "No tasks",
+    "emptyToday": "No tasks for today. Choose “Do today” from a ToDo item's ⋮ menu.",
     "emptyCompleted": "No completed tasks",
     "clearCompleted": "Clear completed"
   },

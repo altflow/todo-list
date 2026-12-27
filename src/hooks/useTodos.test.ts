@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import { act, renderHook } from '@testing-library/react'
 import { todoReducer } from './useTodos'
 import type { DeletedItem, Todo, TodoState } from '../types/todo'
+import { db } from '../db/database'
+import { useTodos } from './useTodos'
 
 const mockTodo: Todo = {
   id: 'test-id-1',
@@ -27,6 +30,7 @@ describe('todoReducer', () => {
       expect(nextState.todos).toEqual([mockTodo, addedTodo])
       expect(nextState.deletedStack).toEqual([])
     })
+
   })
 
   describe('LOAD', () => {
@@ -206,5 +210,29 @@ describe('todoReducer', () => {
       expect(nextState.todos).toEqual([mockTodo])
       expect(nextState.deletedStack).toEqual(state.deletedStack)
     })
+  })
+})
+
+describe('useTodos', () => {
+  it('adds a todo for today and persists toggles to storage', async () => {
+    await db.tasks.clear()
+    const { result } = renderHook(() => useTodos())
+
+    await act(async () => {
+      await result.current.addTodo('今日のタスク', true)
+    })
+
+    const addedTodo = result.current.todos[0]
+    expect(addedTodo.isToday).toBe(true)
+    expect(await db.tasks.get(addedTodo.id)).toMatchObject({ isToday: true })
+
+    const previousUpdatedAt = addedTodo.updatedAt
+    await act(async () => {
+      await result.current.toggleToday(addedTodo.id)
+    })
+
+    expect(result.current.todos[0].isToday).toBe(false)
+    expect(result.current.todos[0].updatedAt.getTime()).toBeGreaterThanOrEqual(previousUpdatedAt.getTime())
+    expect(await db.tasks.get(addedTodo.id)).toMatchObject({ isToday: false })
   })
 })

@@ -1,14 +1,19 @@
 import { DndContext, closestCenter, type DragEndEvent } from '@dnd-kit/core'
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { useTranslation } from 'react-i18next'
-import type { ProjectFilter, Todo } from '../../types/todo'
+import type { ProjectFilter, Todo, TodoView } from '../../types/todo'
+import { useNow } from '../../hooks/useNow'
+import { isCompletedToday } from '../../utils/todoLogic'
 import { TodoItem } from '../TodoItem/TodoItem'
 import styles from './TodoList.module.css'
 
 interface TodoListProps {
   todos: Todo[]
   selectedFilter: ProjectFilter
+  view: TodoView
+  onViewChange: (view: TodoView) => void
   onToggleComplete: (id: string) => void
+  onToggleToday: (id: string) => void
   onDelete: (id: string) => void
   onUpdateTask: (id: string, task: string) => void
   onOpenTimeSession: (id: string) => void
@@ -19,7 +24,10 @@ interface TodoListProps {
 export function TodoList({
   todos,
   selectedFilter,
+  view,
+  onViewChange,
   onToggleComplete,
+  onToggleToday,
   onDelete,
   onUpdateTask,
   onOpenTimeSession,
@@ -27,6 +35,7 @@ export function TodoList({
   syncVersion,
 }: TodoListProps) {
   const { t } = useTranslation()
+  const now = useNow()
   const filterBySelectedFilter = (todo: Todo) => {
     if (selectedFilter === 'all') {
       return true
@@ -36,17 +45,17 @@ export function TodoList({
     }
     return todo.project === selectedFilter
   }
+  const filterByView = (todo: Todo) => view === 'todo' || todo.isToday === true
 
   const incompleteTodos = [...todos]
-    .filter((todo) => !todo.completed && filterBySelectedFilter(todo))
+    .filter((todo) => !todo.completed && filterByView(todo) && filterBySelectedFilter(todo))
     .sort((a, b) => a.order - b.order)
 
   const completedTodos = [...todos]
     .filter(
       (todo) =>
-        todo.completed &&
-        todo.completedAt !== null &&
-        Date.now() - todo.completedAt.getTime() <= 24 * 60 * 60 * 1000 &&
+        filterByView(todo) &&
+        isCompletedToday(todo, now) &&
         filterBySelectedFilter(todo),
     )
     .sort((a, b) => {
@@ -69,9 +78,31 @@ export function TodoList({
   return (
     <div className={styles.container}>
       <section className={styles.section}>
-        <h2 className={styles.heading}>{t('todoList.todoHeading')}</h2>
+        <h2 className={`${styles.heading} ${styles.viewHeading}`}>
+          <button
+            type="button"
+            className={view === 'today' ? styles.activeView : styles.viewButton}
+            aria-pressed={view === 'today'}
+            onClick={() => onViewChange('today')}
+          >
+            Today
+          </button>
+          <span aria-hidden="true">|</span>
+          <button
+            type="button"
+            className={view === 'todo' ? styles.activeView : styles.viewButton}
+            aria-pressed={view === 'todo'}
+            onClick={() => onViewChange('todo')}
+          >
+            ToDo
+          </button>
+        </h2>
         {incompleteTodos.length === 0 ? (
-          <p className={styles.emptyText}>{t('todoList.emptyTodo')}</p>
+          <p className={styles.emptyText}>
+            {view === 'today' && completedTodos.length === 0
+              ? t('todoList.emptyToday')
+              : t('todoList.emptyTodo')}
+          </p>
         ) : (
           <DndContext collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
             <SortableContext
@@ -82,7 +113,9 @@ export function TodoList({
                 <TodoItem
                   key={todo.id}
                   todo={todo}
+                  showTodayLabel={view === 'todo'}
                   onToggleComplete={onToggleComplete}
+                  onToggleToday={onToggleToday}
                   onDelete={onDelete}
                   onUpdateTask={onUpdateTask}
                   onOpenTimeSession={onOpenTimeSession}

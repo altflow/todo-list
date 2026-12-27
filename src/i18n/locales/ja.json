@@ -14,6 +14,9 @@
     "editButton": "編集",
     "deleteButton": "削除",
     "timeSessionButton": "作業時間を記録",
+    "doTodayButton": "今日やる",
+    "somedayButton": "いつかやる",
+    "todayLabel": "今日",
     "actionsMenuButton": "操作メニュー",
     "saveButton": "保存",
     "cancelButton": "キャンセル"
@@ -22,6 +25,7 @@
     "todoHeading": "ToDo",
     "completedHeading": "完了済み",
     "emptyTodo": "タスクはありません",
+    "emptyToday": "今日のタスクはありません。ToDoの⋮メニューから「今日やる」を選べます。",
     "emptyCompleted": "完了済みのタスクはありません",
     "clearCompleted": "完了済みを削除"
   },

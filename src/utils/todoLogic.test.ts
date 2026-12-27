@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createTodo, parseProject, reorderTodos } from './todoLogic'
+import { createTodo, isCompletedToday, parseProject, reorderTodos, toggleToday } from './todoLogic'
 import type { Todo } from '../types/todo'
 
 describe('parseProject', () => {
@@ -58,6 +58,13 @@ describe('createTodo', () => {
     expect(todo.order).toBe(2)
     expect(todo.createdAt).toBeInstanceOf(Date)
     expect(todo.updatedAt).toBeInstanceOf(Date)
+    expect(todo.isToday).toBe(false)
+  })
+
+  it('creates a todo marked for today when requested', () => {
+    const todo = createTodo('タスク', 2, true)
+
+    expect(todo.isToday).toBe(true)
   })
 
   it('parses project when task string contains Project: タスク', () => {
@@ -72,6 +79,95 @@ describe('createTodo', () => {
 
     expect(todo.project).toBeNull()
     expect(todo.task).toBe('タスクのみ')
+  })
+})
+
+describe('toggleToday', () => {
+  it('toggles isToday and updates updatedAt to the supplied time', () => {
+    const now = new Date(2024, 0, 1, 12)
+    const todo: Todo = {
+      id: 'todo-1',
+      task: 'task',
+      project: null,
+      completed: false,
+      order: 0,
+      createdAt: new Date(2024, 0, 1),
+      updatedAt: new Date(2023, 11, 31),
+      completedAt: null,
+    }
+
+    const updatedTodo = toggleToday(todo, now)
+
+    expect(updatedTodo.isToday).toBe(true)
+    expect(updatedTodo.updatedAt).toBe(now)
+    expect(todo.isToday).toBeUndefined()
+    expect(todo.updatedAt).not.toBe(now)
+  })
+})
+
+describe('isCompletedToday', () => {
+  const now = new Date(2024, 0, 2, 12)
+
+  it('returns true for a completed todo completed on the same local day', () => {
+    const todo: Todo = {
+      id: 'todo-1',
+      task: 'task',
+      project: null,
+      completed: true,
+      order: 0,
+      createdAt: new Date(2024, 0, 1),
+      updatedAt: new Date(2024, 0, 2),
+      completedAt: new Date(2024, 0, 2, 0, 1),
+    }
+
+    expect(isCompletedToday(todo, now)).toBe(true)
+  })
+
+  it('stops treating a completion as today immediately after local midnight', () => {
+    const todo: Todo = {
+      id: 'todo-1',
+      task: 'task',
+      project: null,
+      completed: true,
+      order: 0,
+      createdAt: new Date(2024, 0, 1),
+      updatedAt: new Date(2024, 0, 1, 23, 59),
+      completedAt: new Date(2024, 0, 1, 23, 59),
+    }
+
+    expect(isCompletedToday(todo, new Date(2024, 0, 1, 23, 59, 59))).toBe(true)
+    expect(isCompletedToday(todo, new Date(2024, 0, 2, 0, 0))).toBe(false)
+  })
+
+  it('returns false for incomplete todos or todos completed on another local day', () => {
+    const todo: Todo = {
+      id: 'todo-1',
+      task: 'task',
+      project: null,
+      completed: false,
+      order: 0,
+      createdAt: new Date(2024, 0, 1),
+      updatedAt: new Date(2024, 0, 2),
+      completedAt: new Date(2024, 0, 2),
+    }
+
+    expect(isCompletedToday(todo, now)).toBe(false)
+    expect(isCompletedToday({ ...todo, completed: true, completedAt: new Date(2024, 0, 1, 23, 59) }, now)).toBe(false)
+  })
+
+  it('returns false when a completed todo has no completedAt timestamp', () => {
+    const todo: Todo = {
+      id: 'todo-1',
+      task: 'task',
+      project: null,
+      completed: true,
+      order: 0,
+      createdAt: new Date(2024, 0, 1),
+      updatedAt: new Date(2024, 0, 2),
+      completedAt: null,
+    }
+
+    expect(isCompletedToday(todo, now)).toBe(false)
   })
 })
 
@@ -107,5 +203,27 @@ describe('reorderTodos', () => {
     const result = reorderTodos(todos, 'todo-1', 'missing-id')
 
     expect(result).toBe(todos)
+  })
+
+  it('preserves the relative order of todos hidden from the Today view', () => {
+    const todos: Todo[] = [
+      { id: 'today-1', task: 'today 1', project: null, completed: false, isToday: true, order: 0, createdAt: new Date(), updatedAt: new Date(), completedAt: null },
+      { id: 'hidden-1', task: 'hidden 1', project: null, completed: false, isToday: false, order: 1, createdAt: new Date(), updatedAt: new Date(), completedAt: null },
+      { id: 'today-2', task: 'today 2', project: null, completed: false, isToday: true, order: 2, createdAt: new Date(), updatedAt: new Date(), completedAt: null },
+      { id: 'hidden-2', task: 'hidden 2', project: null, completed: false, isToday: false, order: 3, createdAt: new Date(), updatedAt: new Date(), completedAt: null },
+      { id: 'today-3', task: 'today 3', project: null, completed: false, isToday: true, order: 4, createdAt: new Date(), updatedAt: new Date(), completedAt: null },
+    ]
+
+    const result = reorderTodos(todos, 'today-1', 'today-3')
+
+    expect(result.filter((todo) => todo.isToday).map((todo) => todo.id)).toEqual([
+      'today-2',
+      'today-3',
+      'today-1',
+    ])
+    expect(result.filter((todo) => !todo.isToday).map((todo) => todo.id)).toEqual([
+      'hidden-1',
+      'hidden-2',
+    ])
   })
 })

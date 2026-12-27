@@ -9,7 +9,9 @@ import styles from './TodoItem.module.css'
 
 interface TodoItemProps {
   todo: Todo
+  showTodayLabel?: boolean
   onToggleComplete: (id: string) => void
+  onToggleToday?: (id: string) => void
   onDelete: (id: string) => void
   onUpdateTask: (id: string, task: string) => void
   onOpenTimeSession: (id: string) => void
@@ -18,6 +20,8 @@ interface TodoItemProps {
 
 function DraggableTodoItem({
   todo,
+  showTodayLabel,
+  onToggleToday,
   onToggleComplete,
   onDelete,
   onEdit,
@@ -25,6 +29,7 @@ function DraggableTodoItem({
   displayTask,
   syncVersion,
 }: TodoItemProps & { displayTask: string; onEdit: () => void }) {
+  const { t } = useTranslation()
   const { totalMinutes } = useTimeSessions(todo.id, syncVersion)
   const {
     attributes,
@@ -62,10 +67,15 @@ function DraggableTodoItem({
       <span className={todo.completed ? styles.completedTask : styles.task}>
         {displayTask}
       </span>
+      {showTodayLabel && todo.isToday === true ? (
+        <span className={styles.todayBadge}>{t('todoItem.todayLabel')}</span>
+      ) : null}
       {totalMinutes > 0 ? (
         <span className={styles.timeBadge}>{formatDuration(totalMinutes)}</span>
       ) : null}
       <TaskItemActions
+        isToday={todo.isToday}
+        onToggleToday={onToggleToday ? () => onToggleToday(todo.id) : undefined}
         onEdit={onEdit}
         onDelete={() => onDelete(todo.id)}
         onOpenTimeSession={() => onOpenTimeSession(todo.id)}
@@ -76,6 +86,8 @@ function DraggableTodoItem({
 
 export function TodoItem({
   todo,
+  showTodayLabel,
+  onToggleToday,
   onToggleComplete,
   onDelete,
   onUpdateTask,
@@ -164,6 +176,8 @@ export function TodoItem({
   return (
     <DraggableTodoItem
       todo={todo}
+      showTodayLabel={showTodayLabel}
+      onToggleToday={onToggleToday}
       onToggleComplete={onToggleComplete}
       onDelete={onDelete}
       onEdit={handleEdit}

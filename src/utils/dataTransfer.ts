@@ -16,6 +16,7 @@ export interface BackupPayload {
       updatedAt: Date
       completedAt: Date | null
       note?: string
+      isToday?: boolean
     }>
     timeSessions: Array<{
       id?: number
