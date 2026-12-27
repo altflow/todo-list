@@ -27,6 +27,8 @@
   },
   "projectFilter": {
     "label": "Project:",
+    "expand": "Expand project filters",
+    "collapse": "Collapse project filters",
     "all": "All",
     "general": "General"
   },

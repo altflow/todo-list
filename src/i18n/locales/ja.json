@@ -27,6 +27,8 @@
   },
   "projectFilter": {
     "label": "プロジェクト:",
+    "expand": "プロジェクトの絞り込みを展開",
+    "collapse": "プロジェクトの絞り込みを折りたたむ",
     "all": "すべて",
     "general": "General"
   },
