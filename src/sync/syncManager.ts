@@ -4,6 +4,8 @@ import type { ExportData, SyncProvider } from './SyncProvider'
 type SyncRecord = {
   id?: string | number
   updatedAt?: Date | string
+  order?: number
+  orderUpdatedAt?: Date | string
 }
 
 function getDeviceId(): string {
@@ -37,16 +39,18 @@ function toDate(value: Date | string | undefined): Date | undefined {
   return undefined
 }
 
-function normalizeTaskDates<T extends { createdAt?: Date | string; updatedAt?: Date | string; completedAt?: Date | string | null }>(task: T): T {
+function normalizeTaskDates<T extends { createdAt?: Date | string; updatedAt?: Date | string; completedAt?: Date | string | null; orderUpdatedAt?: Date | string }>(task: T): T {
   const normalizedCreatedAt = toDate(task.createdAt) ?? new Date()
   const normalizedUpdatedAt = toDate(task.updatedAt) ?? new Date()
   const normalizedCompletedAt = task.completedAt ? toDate(task.completedAt) ?? null : null
+  const normalizedOrderUpdatedAt = toDate(task.orderUpdatedAt)
 
   return {
     ...task,
     createdAt: normalizedCreatedAt as T['createdAt'],
     updatedAt: normalizedUpdatedAt as T['updatedAt'],
     completedAt: normalizedCompletedAt as T['completedAt'],
+    orderUpdatedAt: normalizedOrderUpdatedAt as T['orderUpdatedAt'],
   }
 }
 
@@ -58,6 +62,10 @@ function normalizeTimeSessionDates<T extends { startedAt?: Date | string; endedA
     createdAt: toDate(session.createdAt) ?? new Date() as T['createdAt'],
     updatedAt: toDate(session.updatedAt) ?? new Date() as T['updatedAt'],
   }
+}
+
+function getOrderUpdatedAt(item: SyncRecord): Date | undefined {
+  return toDate(item.orderUpdatedAt) ?? toDate(item.updatedAt)
 }
 
 function mergeById<T extends SyncRecord>(localItems: T[], remoteItems: T[]): T[] {
@@ -75,6 +83,7 @@ function mergeById<T extends SyncRecord>(localItems: T[], remoteItems: T[]): T[]
       const normalizedItem = {
         ...item,
         updatedAt: toDate(item.updatedAt) as T['updatedAt'],
+        orderUpdatedAt: toDate(item.orderUpdatedAt) as T['orderUpdatedAt'],
       }
       mergedItems.set(key, normalizedItem)
       continue
@@ -82,10 +91,33 @@ function mergeById<T extends SyncRecord>(localItems: T[], remoteItems: T[]): T[]
 
     const existingUpdatedAt = toDate(existingItem.updatedAt)
     const incomingUpdatedAt = toDate(item.updatedAt)
+    const existingOrderUpdatedAt = getOrderUpdatedAt(existingItem)
+    const incomingOrderUpdatedAt = getOrderUpdatedAt(item)
+
+    const mergedItem = {
+      ...(incomingUpdatedAt && (!existingUpdatedAt || incomingUpdatedAt > existingUpdatedAt) ? item : existingItem),
+    }
+
+    if (
+      typeof existingItem.order === 'number' &&
+      typeof item.order === 'number' &&
+      incomingOrderUpdatedAt &&
+      (!existingOrderUpdatedAt || incomingOrderUpdatedAt > existingOrderUpdatedAt)
+    ) {
+      mergedItem.order = item.order
+      mergedItem.orderUpdatedAt = incomingOrderUpdatedAt as T['orderUpdatedAt']
+    } else if (typeof existingItem.order === 'number') {
+      mergedItem.order = existingItem.order
+      mergedItem.orderUpdatedAt = existingOrderUpdatedAt as T['orderUpdatedAt']
+    }
 
     if (incomingUpdatedAt && (!existingUpdatedAt || incomingUpdatedAt > existingUpdatedAt)) {
-      mergedItems.set(key, { ...item, updatedAt: incomingUpdatedAt as T['updatedAt'] })
+      mergedItem.updatedAt = incomingUpdatedAt as T['updatedAt']
+    } else {
+      mergedItem.updatedAt = existingUpdatedAt as T['updatedAt']
     }
+
+    mergedItems.set(key, mergedItem)
   }
 
   return Array.from(mergedItems.values()).map((item) => {

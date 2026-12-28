@@ -4,6 +4,7 @@ export type Todo = {
   completed: boolean
   project: string | null
   order: number
+  orderUpdatedAt?: Date
   createdAt: Date
   updatedAt: Date
   completedAt: Date | null

@@ -90,6 +90,57 @@ describe('syncManager', () => {
     expect(merged.data.tasks[0].completedAt).toBeInstanceOf(Date)
   })
 
+  it('merges order changes independently from task updates', () => {
+    const local = {
+      version: 1,
+      exportedAt: '2024-01-01T00:00:00.000Z',
+      deviceId: 'device-a',
+      data: {
+        tasks: [
+          {
+            id: 'task-1',
+            task: 'Updated task',
+            completed: false,
+            project: null,
+            order: 0,
+            createdAt: '2024-01-01T00:00:00.000Z',
+            updatedAt: '2024-01-03T00:00:00.000Z',
+            completedAt: null,
+          },
+        ],
+        timeSessions: [],
+      },
+    }
+    const remote = {
+      version: 1,
+      exportedAt: '2024-01-02T00:00:00.000Z',
+      deviceId: 'device-b',
+      data: {
+        tasks: [
+          {
+            id: 'task-1',
+            task: 'Older task',
+            completed: false,
+            project: null,
+            order: 1,
+            orderUpdatedAt: '2024-01-04T00:00:00.000Z',
+            createdAt: '2024-01-01T00:00:00.000Z',
+            updatedAt: '2024-01-01T00:00:00.000Z',
+            completedAt: null,
+          },
+        ],
+        timeSessions: [],
+      },
+    }
+
+    const merged = mergeSyncData(local as never, remote as never)
+
+    expect(merged.data.tasks[0].task).toBe('Updated task')
+    expect(merged.data.tasks[0].updatedAt).toEqual(new Date('2024-01-03T00:00:00.000Z'))
+    expect(merged.data.tasks[0].order).toBe(1)
+    expect(merged.data.tasks[0].orderUpdatedAt).toEqual(new Date('2024-01-04T00:00:00.000Z'))
+  })
+
   it('normalizes synced time session dates to Date instances', () => {
     const local = {
       version: 1,

@@ -58,10 +58,16 @@ export function reorderTodos(todos: Todo[], activeId: string, overId: string): T
     return todos
   }
 
+  if (activeIndex === overIndex) {
+    return todos
+  }
+
   const movedTodos = arrayMove(sortedTodos, activeIndex, overIndex)
+  const orderUpdatedAt = new Date()
 
   return movedTodos.map((todo, idx) => ({
     ...todo,
     order: idx,
+    orderUpdatedAt,
   }))
 }

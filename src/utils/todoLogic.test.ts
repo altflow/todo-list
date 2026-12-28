@@ -184,6 +184,8 @@ describe('reorderTodos', () => {
 
     expect(result.map((todo) => todo.id)).toEqual(['todo-1', 'todo-2', 'todo-3', 'todo-0'])
     expect(result.map((todo) => todo.order)).toEqual([0, 1, 2, 3])
+    expect(result.every((todo) => todo.orderUpdatedAt instanceof Date)).toBe(true)
+    expect(result.map((todo) => todo.updatedAt)).toEqual(todos.map((todo) => todo.updatedAt))
   })
 
   it('moves the last item to the start and reassigns order values', () => {
@@ -201,6 +203,12 @@ describe('reorderTodos', () => {
 
   it('returns the original todos when overId does not exist', () => {
     const result = reorderTodos(todos, 'todo-1', 'missing-id')
+
+    expect(result).toBe(todos)
+  })
+
+  it('returns the original todos when the item is dropped in its current position', () => {
+    const result = reorderTodos(todos, 'todo-1', 'todo-1')
 
     expect(result).toBe(todos)
   })
