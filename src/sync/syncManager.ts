@@ -1,4 +1,4 @@
-import { db } from '../db/database'
+import { db, type TaskDeletion } from '../db/database'
 import type { ExportData, SyncProvider } from './SyncProvider'
 
 type SyncRecord = {
@@ -130,18 +130,56 @@ function mergeById<T extends SyncRecord>(localItems: T[], remoteItems: T[]): T[]
 }
 
 export async function generateSyncData(): Promise<ExportData> {
-  const [tasks, timeSessions] = await Promise.all([db.tasks.toArray(), db.timeSessions.toArray()])
+  const [tasks, timeSessions, deletedTasks] = await Promise.all([
+    db.tasks.toArray(),
+    db.timeSessions.toArray(),
+    db.taskDeletions.toArray(),
+  ])
 
   return {
     version: 1,
     exportedAt: new Date().toISOString(),
     deviceId: getDeviceId(),
-    data: { tasks, timeSessions },
+    data: { tasks, timeSessions, deletedTasks },
   }
 }
 
+function mergeTaskDeletions(local: TaskDeletion[], remote: TaskDeletion[]): TaskDeletion[] {
+  const merged = new Map<string, TaskDeletion>()
+
+  for (const deletion of [...local, ...remote]) {
+    const deletedAt = toDate(deletion.deletedAt)
+    if (!deletedAt) {
+      continue
+    }
+
+    const existing = merged.get(deletion.id)
+    if (!existing || deletedAt > existing.deletedAt) {
+      merged.set(deletion.id, { id: deletion.id, deletedAt })
+    }
+  }
+
+  return Array.from(merged.values())
+}
+
 export function mergeSyncData(local: ExportData, remote: ExportData): ExportData {
-  const mergedTasks = mergeById(local.data.tasks, remote.data.tasks)
+  const mergedDeletions = new Map(
+    mergeTaskDeletions(local.data.deletedTasks ?? [], remote.data.deletedTasks ?? [])
+      .map((deletion) => [deletion.id, deletion]),
+  )
+  const mergedTasks = mergeById(local.data.tasks, remote.data.tasks).filter((task) => {
+    const deletion = mergedDeletions.get(task.id)
+    if (!deletion) {
+      return true
+    }
+
+    if (task.updatedAt > deletion.deletedAt) {
+      mergedDeletions.delete(task.id)
+      return true
+    }
+
+    return false
+  })
   const mergedTimeSessions = mergeById(local.data.timeSessions, remote.data.timeSessions)
 
   return {
@@ -151,8 +189,23 @@ export function mergeSyncData(local: ExportData, remote: ExportData): ExportData
     data: {
       tasks: mergedTasks.map((task) => normalizeTaskDates(task as never) as never),
       timeSessions: mergedTimeSessions.map((session) => normalizeTimeSessionDates(session as never) as never),
+      deletedTasks: Array.from(mergedDeletions.values()),
     },
   }
+}
+
+async function applyMergedData(data: ExportData): Promise<void> {
+  const deletedTasks = data.data.deletedTasks ?? []
+  const deletedTaskIds = deletedTasks.map((deletion) => deletion.id)
+  const activeTaskIds = data.data.tasks.map((task) => task.id)
+
+  await db.transaction('rw', db.tasks, db.timeSessions, db.taskDeletions, async () => {
+    await db.taskDeletions.bulkDelete(activeTaskIds)
+    await db.taskDeletions.bulkPut(deletedTasks)
+    await db.tasks.bulkPut(data.data.tasks)
+    await db.tasks.bulkDelete(deletedTaskIds)
+    await db.timeSessions.bulkPut(data.data.timeSessions)
+  })
 }
 
 export async function syncToDrive(provider: SyncProvider): Promise<void> {
@@ -162,10 +215,7 @@ export async function syncToDrive(provider: SyncProvider): Promise<void> {
 
   await provider.upload(mergedData)
 
-  await db.transaction('rw', db.tasks, db.timeSessions, async () => {
-    await db.tasks.bulkPut(mergedData.data.tasks)
-    await db.timeSessions.bulkPut(mergedData.data.timeSessions)
-  })
+  await applyMergedData(mergedData)
 
   window.dispatchEvent(new CustomEvent('sync-completed'))
 }
@@ -180,8 +230,7 @@ export async function syncFromDrive(provider: SyncProvider): Promise<void> {
   const localData = await generateSyncData()
   const mergedData = mergeSyncData(localData, remoteData)
 
-  await db.tasks.bulkPut(mergedData.data.tasks)
-  await db.timeSessions.bulkPut(mergedData.data.timeSessions)
+  await applyMergedData(mergedData)
 
   window.dispatchEvent(new CustomEvent('sync-completed'))
 

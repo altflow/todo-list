@@ -58,9 +58,10 @@ export const todoReducer = (state: TodoState, action: TodoAction): TodoState => 
       }
 
       const [restored] = state.deletedStack
+      const restoredItem = action.todo ?? restored.item
       const todos = [...state.todos]
       const insertIndex = Math.min(Math.max(restored.index, 0), todos.length)
-      todos.splice(insertIndex, 0, restored.item)
+      todos.splice(insertIndex, 0, restoredItem)
 
       const normalizedTodos = todos.map((todo, idx) => ({
         ...todo,
@@ -167,8 +168,8 @@ export const useTodos = (syncVersion = 0) => {
     }
 
     const { item } = state.deletedStack[0]
-    await storageAdapter.add(item)
-    dispatch({ type: 'UNDO_DELETE' })
+    const restoredTodo = await storageAdapter.restore(item)
+    dispatch({ type: 'UNDO_DELETE', todo: restoredTodo })
   }, [state.deletedStack])
 
   const dismissDelete = useCallback(() => {

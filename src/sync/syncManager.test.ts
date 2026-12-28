@@ -1,12 +1,14 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../db/database'
-import { generateSyncData, mergeSyncData } from './syncManager'
+import type { ExportData, SyncProvider } from './SyncProvider'
+import { generateSyncData, mergeSyncData, syncFromDrive } from './syncManager'
 
 describe('syncManager', () => {
   beforeEach(async () => {
     localStorage.clear()
     await db.tasks.clear()
     await db.timeSessions.clear()
+    await db.taskDeletions.clear()
   })
 
   it('generates export data from the local database', async () => {
@@ -88,6 +90,112 @@ describe('syncManager', () => {
     expect(merged.data.tasks[0].updatedAt).toBeInstanceOf(Date)
     expect(merged.data.tasks[0].createdAt).toBeInstanceOf(Date)
     expect(merged.data.tasks[0].completedAt).toBeInstanceOf(Date)
+  })
+
+  it('keeps a deletion tombstone and excludes an older task during merge', () => {
+    const task = {
+      id: 'deleted-task',
+      task: 'Deleted task',
+      completed: false,
+      project: null,
+      order: 0,
+      createdAt: new Date('2024-01-01T00:00:00.000Z'),
+      updatedAt: new Date('2024-01-02T00:00:00.000Z'),
+      completedAt: null,
+    }
+    const local = {
+      version: 1,
+      exportedAt: '2024-01-03T00:00:00.000Z',
+      deviceId: 'device-a',
+      data: {
+        tasks: [],
+        timeSessions: [],
+        deletedTasks: [{ id: task.id, deletedAt: new Date('2024-01-03T00:00:00.000Z') }],
+      },
+    }
+    const remote = {
+      version: 1,
+      exportedAt: '2024-01-02T00:00:00.000Z',
+      deviceId: 'device-b',
+      data: { tasks: [task], timeSessions: [] },
+    }
+
+    const merged = mergeSyncData(local as never, remote as never)
+
+    expect(merged.data.tasks).toEqual([])
+    expect(merged.data.deletedTasks).toEqual(local.data.deletedTasks)
+  })
+
+  it('allows an explicitly restored task newer than its deletion tombstone', () => {
+    const task = {
+      id: 'restored-task',
+      task: 'Restored task',
+      completed: false,
+      project: null,
+      order: 0,
+      createdAt: new Date('2024-01-01T00:00:00.000Z'),
+      updatedAt: new Date('2024-01-04T00:00:00.000Z'),
+      completedAt: null,
+    }
+    const local = {
+      version: 1,
+      exportedAt: '2024-01-04T00:00:00.000Z',
+      deviceId: 'device-a',
+      data: { tasks: [task], timeSessions: [] },
+    }
+    const remote = {
+      version: 1,
+      exportedAt: '2024-01-03T00:00:00.000Z',
+      deviceId: 'device-b',
+      data: {
+        tasks: [],
+        timeSessions: [],
+        deletedTasks: [{ id: task.id, deletedAt: new Date('2024-01-03T00:00:00.000Z') }],
+      },
+    }
+
+    const merged = mergeSyncData(local as never, remote as never)
+
+    expect(merged.data.tasks.map((item) => item.id)).toEqual([task.id])
+    expect(merged.data.deletedTasks).toEqual([])
+  })
+
+  it('applies remote tombstones locally and uploads them with the merged data', async () => {
+    const task = {
+      id: 'deleted-task',
+      task: 'Deleted task',
+      completed: false,
+      project: null,
+      order: 0,
+      createdAt: new Date('2024-01-01T00:00:00.000Z'),
+      updatedAt: new Date('2024-01-02T00:00:00.000Z'),
+      completedAt: null,
+    }
+    const deletion = { id: task.id, deletedAt: new Date('2024-01-03T00:00:00.000Z') }
+    await db.tasks.put(task)
+    const remote: ExportData = {
+      version: 1,
+      exportedAt: '2024-01-03T00:00:00.000Z',
+      deviceId: 'device-b',
+      data: { tasks: [task], timeSessions: [], deletedTasks: [deletion] },
+    }
+    const upload = vi.fn<SyncProvider['upload']>(async () => undefined)
+    const provider: SyncProvider = {
+      name: 'test',
+      login: async () => undefined,
+      logout: async () => undefined,
+      upload,
+      download: async () => remote,
+      isAuthenticated: () => true,
+    }
+
+    await syncFromDrive(provider)
+
+    expect(await db.tasks.get(task.id)).toBeUndefined()
+    expect(await db.taskDeletions.get(task.id)).toEqual(deletion)
+    expect(upload).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ tasks: [], deletedTasks: [deletion] }),
+    }))
   })
 
   it('merges order changes independently from task updates', () => {

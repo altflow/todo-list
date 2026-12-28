@@ -1,4 +1,4 @@
-import type { TimeSession } from '../db/database'
+import type { TaskDeletion, TimeSession } from '../db/database'
 import type { Todo } from '../types/todo'
 
 export type Task = Todo
@@ -10,6 +10,7 @@ export interface ExportData {
   data: {
     tasks: Task[]
     timeSessions: TimeSession[]
+    deletedTasks?: TaskDeletion[]
   }
 }
 

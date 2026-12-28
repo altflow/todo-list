@@ -11,10 +11,16 @@ export interface TimeSession {
   updatedAt: Date
 }
 
+export interface TaskDeletion {
+  id: string
+  deletedAt: Date
+}
+
 class TodoDatabase extends Dexie {
   tasks!: Table<Todo>
   todos!: Table<Todo>
   timeSessions!: Table<TimeSession>
+  taskDeletions!: Table<TaskDeletion>
 
   constructor() {
     super('TodoDB')
@@ -36,9 +42,16 @@ class TodoDatabase extends Dexie {
         })
       })
 
+    this.version(4).stores({
+      tasks: '++id, project, completed, completedAt, order, updatedAt',
+      timeSessions: '++id, taskId, startedAt, updatedAt',
+      taskDeletions: 'id, deletedAt',
+    })
+
     this.tasks = this.table('tasks')
     this.todos = this.table('tasks')
     this.timeSessions = this.table('timeSessions')
+    this.taskDeletions = this.table('taskDeletions')
   }
 }
 
@@ -54,7 +67,27 @@ class DexieStorageAdapter implements StorageAdapter {
   }
 
   async add(todo: Todo): Promise<void> {
-    await db.tasks.add({ ...todo, updatedAt: todo.updatedAt ?? new Date() })
+    await db.transaction('rw', db.tasks, db.taskDeletions, async () => {
+      await db.tasks.add({ ...todo, updatedAt: todo.updatedAt ?? new Date() })
+      await db.taskDeletions.delete(todo.id)
+    })
+  }
+
+  async restore(todo: Todo): Promise<Todo> {
+    return await db.transaction('rw', db.tasks, db.taskDeletions, async () => {
+      const deletion = await db.taskDeletions.get(todo.id)
+      const updatedAt = new Date(Math.max(
+        Date.now(),
+        (deletion?.deletedAt.getTime() ?? 0) + 1,
+        todo.updatedAt.getTime() + 1,
+      ))
+      const restoredTodo = { ...todo, updatedAt }
+
+      await db.tasks.put(restoredTodo)
+      await db.taskDeletions.delete(todo.id)
+
+      return restoredTodo
+    })
   }
 
   async update(todo: Todo): Promise<void> {
@@ -62,7 +95,13 @@ class DexieStorageAdapter implements StorageAdapter {
   }
 
   async remove(id: string): Promise<void> {
-    await db.tasks.delete(id)
+    await db.transaction('rw', db.tasks, db.taskDeletions, async () => {
+      const todo = await db.tasks.get(id)
+      const deletedAt = new Date(Math.max(Date.now(), (todo?.updatedAt.getTime() ?? 0) + 1))
+
+      await db.tasks.delete(id)
+      await db.taskDeletions.put({ id, deletedAt })
+    })
   }
 
   async bulkUpdate(todos: Todo[]): Promise<void> {

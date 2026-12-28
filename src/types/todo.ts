@@ -27,7 +27,7 @@ export type TodoAction =
   | { type: 'LOAD'; todos: Todo[] }
   | { type: 'TOGGLE_COMPLETE'; todo: Todo }
   | { type: 'DELETE'; id: string }
-  | { type: 'UNDO_DELETE' }
+  | { type: 'UNDO_DELETE'; todo?: Todo }
   | { type: 'DISMISS_DELETE' }
   | { type: 'UPDATE_TASK'; todo: Todo }
   | { type: 'REORDER'; todos: Todo[] }
@@ -42,6 +42,7 @@ export interface StorageAdapter {
   getAll(): Promise<Todo[]>
   getCompletedByDateRange(start: Date, end: Date): Promise<Todo[]>
   add(todo: Todo): Promise<void>
+  restore(todo: Todo): Promise<Todo>
   update(todo: Todo): Promise<void>
   remove(id: string): Promise<void>
   bulkUpdate(todos: Todo[]): Promise<void>

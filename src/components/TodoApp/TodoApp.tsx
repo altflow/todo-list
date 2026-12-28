@@ -138,6 +138,13 @@ export const TodoApp = () => {
     })()
   }
 
+  const handleUndoDelete = () => {
+    void (async () => {
+      await undoDelete()
+      void debouncedSyncToDrive()
+    })()
+  }
+
   const handleUpdateTask = (id: string, task: string) => {
     void (async () => {
       await updateTask(id, task)
@@ -267,7 +274,7 @@ export const TodoApp = () => {
               onReorder={handleReorder}
               syncVersion={syncVersion}
             />
-            <UndoToast deletedStack={deletedStack} onUndo={undoDelete} onClose={dismissDelete} />
+            <UndoToast deletedStack={deletedStack} onUndo={handleUndoDelete} onClose={dismissDelete} />
           </>
         )}
         {activeTab === 'report' && <WeeklyReport />}

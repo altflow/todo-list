@@ -216,6 +216,7 @@ describe('todoReducer', () => {
 describe('useTodos', () => {
   it('adds a todo for today and persists toggles to storage', async () => {
     await db.tasks.clear()
+    await db.taskDeletions.clear()
     const { result } = renderHook(() => useTodos())
 
     await act(async () => {
@@ -234,5 +235,33 @@ describe('useTodos', () => {
     expect(result.current.todos[0].isToday).toBe(false)
     expect(result.current.todos[0].updatedAt.getTime()).toBeGreaterThanOrEqual(previousUpdatedAt.getTime())
     expect(await db.tasks.get(addedTodo.id)).toMatchObject({ isToday: false })
+  })
+
+  it('stores a deletion tombstone and clears it when undo restores the todo', async () => {
+    await db.tasks.clear()
+    await db.taskDeletions.clear()
+    const { result } = renderHook(() => useTodos())
+
+    await act(async () => {
+      await result.current.addTodo('削除と復元のテスト')
+    })
+    const deletedTodo = result.current.todos[0]
+
+    await act(async () => {
+      await result.current.deleteTodo(deletedTodo.id)
+    })
+
+    const deletion = await db.taskDeletions.get(deletedTodo.id)
+    expect(await db.tasks.get(deletedTodo.id)).toBeUndefined()
+    expect(deletion).toBeDefined()
+
+    await act(async () => {
+      await result.current.undoDelete()
+    })
+
+    const restoredTodo = await db.tasks.get(deletedTodo.id)
+    expect(await db.taskDeletions.get(deletedTodo.id)).toBeUndefined()
+    expect(restoredTodo?.updatedAt.getTime()).toBeGreaterThan(deletion!.deletedAt.getTime())
+    expect(result.current.todos[0].updatedAt).toEqual(restoredTodo?.updatedAt)
   })
 })
